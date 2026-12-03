@@ -1,0 +1,111 @@
+{
+  "name": "Lab02 V2 Basic - LIVE",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "801acb08-0c50-4c76-a297-b68a76168e49",
+      "name": "Manual Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -144,
+        -32
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://api.airvisual.com/v2/city",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpQueryAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "city",
+              "value": "Maha Sarakham"
+            },
+            {
+              "name": "state",
+              "value": "Maha Sarakham"
+            },
+            {
+              "name": "country",
+              "value": "Thailand"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "4f5635dc-d8ae-4ddc-b6c6-ddb83cd14470",
+      "name": "HTTP Request - IQAir",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        96,
+        -32
+      ],
+      "credentials": {
+        "httpQueryAuth": {
+          "id": "IG7jOAK6Y5XSjYKa",
+          "name": "Query Auth account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const data = $input.first().json;\n\n// 1. แปลงค่า US AQI เป็นระดับคุณภาพอากาศ อิโมจิ และสีของการ์ด\nfunction getAqiStatus(aqi) {\n  if (aqi === null || aqi === undefined) {\n    return { label: 'ไม่มีข้อมูล', emoji: '⚪', bgColor: '#7F8C8D', textColor: '#FFFFFF' };\n  }\n  if (aqi <= 50) {\n    return { label: 'ดีมาก', emoji: '🟢', bgColor: '#27AE60', textColor: '#FFFFFF' };\n  }\n  if (aqi <= 100) {\n    return { label: 'ปานกลาง', emoji: '🟡', bgColor: '#F1C40F', textColor: '#1E272E' };\n  }\n  if (aqi <= 150) {\n    return { label: 'เริ่มมีผลกระทบต่อกลุ่มเสี่ยง', emoji: '🟠', bgColor: '#E67E22', textColor: '#FFFFFF' };\n  }\n  if (aqi <= 200) {\n    return { label: 'มีผลกระทบต่อสุขภาพ', emoji: '🔴', bgColor: '#E74C3C', textColor: '#FFFFFF' };\n  }\n  if (aqi <= 300) {\n    return { label: 'มีผลกระทบต่อสุขภาพมาก', emoji: '🟣', bgColor: '#8E44AD', textColor: '#FFFFFF' };\n  }\n  return { label: 'อันตราย', emoji: '🟤', bgColor: '#7E0023', textColor: '#FFFFFF' };\n}\n\n// 2. แปลงรหัสมลพิษหลัก (mainus) ให้อ่านเข้าใจง่าย\nconst pollutantMap = {\n  p2: 'PM2.5',\n  p1: 'PM10',\n  o3: 'โอโซน (O3)',\n  n2: 'ไนโตรเจนไดออกไซด์ (NO2)',\n  s2: 'ซัลเฟอร์ไดออกไซด์ (SO2)',\n  co: 'คาร์บอนมอนอกไซด์ (CO)'\n};\n\nconst aqiInfo = getAqiStatus(data.aqius);\nconst mainPollutant = pollutantMap[data.mainus] || data.mainus || '-';\n\n// 3. แปลงเวลา UTC เป็นเวลาประเทศไทย (Asia/Bangkok)\nconst obsTime = data.observation_time\n  ? new Date(data.observation_time).toLocaleString('th-TH', {\n      timeZone: 'Asia/Bangkok',\n      dateStyle: 'medium',\n      timeStyle: 'short'\n    }) + ' น.'\n  : '-';\n\nconst locationText = `${data.city ?? '-'}, ${data.state ?? '-'}`;\nconst aqiText = data.aqius !== null && data.aqius !== undefined ? String(data.aqius) : '-';\nconst tempText = data.temperature_c !== null && data.temperature_c !== undefined ? `${data.temperature_c} °C` : '-';\nconst humidityText = data.humidity_pct !== null && data.humidity_pct !== undefined ? `${data.humidity_pct} %` : '-';\nconst windText = data.wind_mps !== null && data.wind_mps !== undefined ? `${data.wind_mps} m/s` : '-';\n\n// 4. สร้างโครงสร้าง Flex Message\nconst flexMessage = {\n  type: 'flex',\n  altText: `รายงานคุณภาพอากาศ ${locationText}: US AQI ${aqiText} (${aqiInfo.label})`,\n  contents: {\n    type: 'bubble',\n    header: {\n      type: 'box',\n      layout: 'vertical',\n      backgroundColor: aqiInfo.bgColor,\n      paddingAll: '16px',\n      contents: [\n        {\n          type: 'text',\n          text: 'รายงานสภาพอากาศและคุณภาพอากาศ',\n          size: 'xs',\n          color: aqiInfo.textColor,\n          weight: 'bold'\n        },\n        {\n          type: 'text',\n          text: `📍 ${locationText}`,\n          size: 'lg',\n          color: aqiInfo.textColor,\n          weight: 'bold',\n          margin: 'xs',\n          wrap: true\n        }\n      ]\n    },\n    body: {\n      type: 'box',\n      layout: 'vertical',\n      spacing: 'md',\n      paddingAll: '16px',\n      contents: [\n        {\n          type: 'box',\n          layout: 'vertical',\n          alignItems: 'center',\n          paddingTop: '8px',\n          paddingBottom: '8px',\n          contents: [\n            {\n              type: 'text',\n              text: aqiText,\n              size: '4xl',\n              weight: 'bold',\n              color: '#111111'\n            },\n            {\n              type: 'text',\n              text: 'US AQI',\n              size: 'xs',\n              color: '#888888',\n              weight: 'bold'\n            },\n            {\n              type: 'text',\n              text: `${aqiInfo.emoji} ${aqiInfo.label}`,\n              size: 'md',\n              weight: 'bold',\n              color: '#333333',\n              margin: 'sm',\n              wrap: true,\n              align: 'center'\n            }\n          ]\n        },\n        {\n          type: 'separator'\n        },\n        {\n          type: 'box',\n          layout: 'vertical',\n          spacing: 'sm',\n          margin: 'md',\n          contents: [\n            {\n              type: 'box',\n              layout: 'horizontal',\n              contents: [\n                { type: 'text', text: '🌫️ มลพิษหลัก', size: 'sm', color: '#555555', flex: 5 },\n                { type: 'text', text: mainPollutant, size: 'sm', color: '#111111', weight: 'bold', align: 'end', flex: 5 }\n              ]\n            },\n            {\n              type: 'box',\n              layout: 'horizontal',\n              contents: [\n                { type: 'text', text: '🌡️ อุณหภูมิ', size: 'sm', color: '#555555', flex: 5 },\n                { type: 'text', text: tempText, size: 'sm', color: '#111111', weight: 'bold', align: 'end', flex: 5 }\n              ]\n            },\n            {\n              type: 'box',\n              layout: 'horizontal',\n              contents: [\n                { type: 'text', text: '💧 ความชื้น', size: 'sm', color: '#555555', flex: 5 },\n                { type: 'text', text: humidityText, size: 'sm', color: '#111111', weight: 'bold', align: 'end', flex: 5 }\n              ]\n            },\n            {\n              type: 'box',\n              layout: 'horizontal',\n              contents: [\n                { type: 'text', text: '💨 ความเร็วลม', size: 'sm', color: '#555555', flex: 5 },\n                { type: 'text', text: windText, size: 'sm', color: '#111111', weight: 'bold', align: 'end', flex: 5 }\n              ]\n            }\n          ]\n        }\n      ]\n    },\n    footer: {\n      type: 'box',\n      layout: 'vertical',\n      paddingAll: '12px',\n      backgroundColor: '#F8F9FA',\n      contents: [\n        {\n          type: 'text',\n          text: `🕒 อัปเดตข้อมูล: ${obsTime}`,\n          size: 'xs',\n          color: '#888888',\n          align: 'center'\n        }\n      ]\n    }\n  }\n};\n\nreturn [\n  {\n    json: {\n      ...data,\n      flexMessage\n    }\n  }\n];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        384,
+        -32
+      ],
+      "id": "081cd4dd-cbb1-4a3c-a55a-f4f847d8aab4",
+      "name": "Code-Build-Flex"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Manual Trigger": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request - IQAir",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request - IQAir": {
+      "main": [
+        [
+          {
+            "node": "Code-Build-Flex",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code-Build-Flex": {
+      "main": [
+        []
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "versionId": "ac4254e9-210a-4001-8175-4d170602b852",
+  "meta": {
+    "instanceId": "9b4e86e65702ea86db5e25f6bad2a22b9d5876b0e4b6d2dd064337ae1ce46fbb"
+  },
+  "nodeGroups": [],
+  "id": "zfR88wwulC0Cn6JF",
+  "tags": []
+}
