@@ -1,0 +1,143 @@
+{
+  "name": "Lab02 V2 Report - LIVE",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "da50d8a2-be7f-4067-922a-74b281db7bef",
+      "name": "Manual Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://api.airvisual.com/v2/city",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpQueryAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "city",
+              "value": "Maha Sarakham"
+            },
+            {
+              "name": "state",
+              "value": "Maha Sarakham"
+            },
+            {
+              "name": "country",
+              "value": "Thailand"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "ca2a59b9-1437-40f9-92dc-467047598bc2",
+      "name": "HTTP Request - IQAir",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        240,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "={{ ({ api_status: $json.status ?? null, city: $json.data?.city ?? null, state: $json.data?.state ?? null, country: $json.data?.country ?? null, aqius: $json.data?.current?.pollution?.aqius ?? null, mainus: $json.data?.current?.pollution?.mainus ?? null, observation_time: $json.data?.current?.pollution?.ts ?? null, weather_time: $json.data?.current?.weather?.ts ?? null, temperature_c: $json.data?.current?.weather?.tp ?? null, humidity_pct: $json.data?.current?.weather?.hu ?? null, wind_mps: $json.data?.current?.weather?.ws ?? null, pressure_hpa: $json.data?.current?.weather?.pr ?? null }) }}",
+        "options": {}
+      },
+      "id": "ea3744b2-3a50-4f26-8260-0316ba6737f9",
+      "name": "Edit Fields - Select Data",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        480,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const SOURCE = 'LIVE';\nreturn $input.all().map(({json:r}) => {\n const errors=[], warnings=[];\n const a=r.aqius, ts=r.observation_time;\n const timestampOK=typeof ts==='string' && /^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,3})?Z$/.test(ts) && Number.isFinite(Date.parse(ts));\n if(r.api_status!=='success') errors.push('API status not success');\n if(typeof r.city!=='string'||!r.city.trim()) errors.push('Missing city');\n if(!Number.isInteger(a)||a<0||a>500) errors.push('AQI missing or outside lab range');\n if(!timestampOK) errors.push('Invalid observation timestamp');\n if(SOURCE==='LIVE' && timestampOK){const age=Date.now()-Date.parse(ts); if(age>3*3600000||age< -5*60000) errors.push('Timestamp outside classroom freshness policy');}\n const optional=(k,check)=>{const v=r[k];if(v==null){warnings.push(k+' missing');return null;}if(typeof v!=='number'||!Number.isFinite(v)||!check(v)){warnings.push(k+' invalid');return null;}return v;};\n const temperature_c=optional('temperature_c',v=>v>=-90&&v<=60),humidity_pct=optional('humidity_pct',v=>v>=0&&v<=100),wind_mps=optional('wind_mps',v=>v>=0),pressure_hpa=optional('pressure_hpa',v=>v>0);\n if(!r.weather_time||!Number.isFinite(Date.parse(r.weather_time))) warnings.push('Weather timestamp missing/invalid');\n return {json:{...r,source:SOURCE,collected_at:new Date().toISOString(),aqius:Number.isInteger(a)&&a>=0&&a<=500?a:null,temperature_c,humidity_pct,wind_mps,pressure_hpa,valid:errors.length===0,errors,warnings}};\n});"
+      },
+      "id": "1f82603d-8491-4b65-b720-6c9cf7cbb7b1",
+      "name": "Validate Data",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        720,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');\nreturn $input.all().map(({json:d}) => {\n  const prefix=d.source==='MOCK'?'[MOCK — ข้อมูลสมมติ]':'[IQAir API — เวลาตามข้อมูลต้นทาง]';\n  if(!d.valid) {const text=prefix+' ตรวจสอบข้อมูล: '+d.errors.join('; '); return {json:{...d,category:null,alert_candidate:false,text,text_html:esc(text)}};}\n  const a=d.aqius;\n  const category=a<=50?'ดี':a<=100?'ปานกลาง':a<=150?'มีผลต่อกลุ่มไวต่อมลพิษ':a<=200?'ไม่ดี':a<=300?'แย่มาก':'อันตราย';\n  const main={p2:'PM2.5',p1:'PM10',o3:'O₃',no2:'NO₂',so2:'SO₂',co:'CO'}[d.mainus]??d.mainus??'ไม่ระบุ';\n  const lines=[prefix,`พื้นที่: ${d.city}, ${d.state??'-'}, ${d.country??'-'}`,`US AQI: ${a} (${category})`,`มลพิษหลัก: ${main}`,`เวลา AQI (UTC): ${d.observation_time}`];\n  if(d.temperature_c!==null || d.humidity_pct!==null) lines.push(`อุณหภูมิ: ${d.temperature_c??'-'} °C | ความชื้น: ${d.humidity_pct??'-'} % | เวลาอากาศ: ${d.weather_time??'-'}`);\n  if(d.warnings.length) lines.push('Data warnings: '+d.warnings.join('; ')); const text=lines.join('\\n'); return {json:{...d,category,alert_candidate:a>=101,text,text_html:esc(text)}};\n});"
+      },
+      "id": "2c75bddd-67b2-4c91-b3fc-b431c4f83841",
+      "name": "Build Report",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        960,
+        0
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Manual Trigger": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request - IQAir",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request - IQAir": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields - Select Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields - Select Data": {
+      "main": [
+        [
+          {
+            "node": "Validate Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate Data": {
+      "main": [
+        [
+          {
+            "node": "Build Report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Bangkok"
+  },
+  "tags": []
+}
