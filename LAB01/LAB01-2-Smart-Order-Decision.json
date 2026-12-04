@@ -1,0 +1,201 @@
+{
+  "name": "LAB01 Smart Order Decision",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "573ba416-2a58-4329-83c6-1ba05dca99c9",
+      "name": "Manual Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -720,
+        112
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "c2c4ecfc-2406-4a62-bdb7-44c759dca4b1",
+              "name": "order_id",
+              "value": "ORD001",
+              "type": "string"
+            },
+            {
+              "id": "b0946336-2fb2-4a75-9644-e80805c19fdd",
+              "name": "customer_name",
+              "value": "Customer A",
+              "type": "string"
+            },
+            {
+              "id": "221d729c-ca89-4f05-888a-64dbae1d4980",
+              "name": "order_amount",
+              "value": 1500,
+              "type": "number"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "7177fbd6-3513-4f35-bed5-7e9748b1825d",
+      "name": "Prepare Order",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -480,
+        112
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "f45ebebe-ac84-4fcf-a151-cf59c5758dfa",
+              "leftValue": "={{ $json.order_amount }}",
+              "rightValue": 1000,
+              "operator": {
+                "type": "number",
+                "operation": "gte"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "230bee54-4b76-4b59-ad05-7de288ad423b",
+      "name": "IF Order Amount",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -240,
+        112
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "fac9134b-6d45-4b2f-9f18-49ffbcd9e1a7",
+              "name": "shipping_fee",
+              "value": 0,
+              "type": "number"
+            },
+            {
+              "id": "5fc31205-24f5-4108-82c9-612826569bde",
+              "name": "shipping_status",
+              "value": "Free Shipping",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "96ed96af-e042-4ae6-9a2d-7dde1f6a0747",
+      "name": "Free Shipping",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "bde0f1b0-90c9-45a1-ba22-617726cf7721",
+              "name": "shipping_fee",
+              "value": 50,
+              "type": "number"
+            },
+            {
+              "id": "d448a868-b6fb-4cec-9972-79a649706da0",
+              "name": "shipping_status",
+              "value": "Standard Shipping",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "b4a566b5-0149-40c2-96aa-b40dfa45b8de",
+      "name": "Standard Shipping",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        0,
+        208
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Manual Trigger": {
+      "main": [
+        [
+          {
+            "node": "Prepare Order",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Order": {
+      "main": [
+        [
+          {
+            "node": "IF Order Amount",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF Order Amount": {
+      "main": [
+        [
+          {
+            "node": "Free Shipping",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Standard Shipping",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "versionId": "a6f84b5a-7b46-41a4-a8a6-6f6f433e0466",
+  "meta": {
+    "instanceId": "9b4e86e65702ea86db5e25f6bad2a22b9d5876b0e4b6d2dd064337ae1ce46fbb"
+  },
+  "nodeGroups": [],
+  "id": "GpQxTJ0lD2kWLzGH",
+  "tags": []
+}

@@ -1,0 +1,101 @@
+{
+  "name": "LAB 01-Webhook-Hello.json",
+  "nodes": [
+    {
+      "parameters": {
+        "path": "webhook/hello",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        528,
+        256
+      ],
+      "id": "6a668375-97b8-4cbb-a17a-c25bd3450fe0",
+      "name": "Webhook",
+      "webhookId": "7b259212-148a-429c-ae8c-0461f774e5d9"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "a39221cf-77f7-43b4-a91f-07fe6260c9ca",
+              "name": "message",
+              "value": "Hello world!!",
+              "type": "string"
+            },
+            {
+              "id": "022176ca-4d3f-4ce7-8848-2a97ee13a178",
+              "name": "timestamp",
+              "value": "={{$now}} ",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        736,
+        256
+      ],
+      "id": "76867e2a-be8e-44da-bc4a-ba0ade618997",
+      "name": "Edit Fields"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        944,
+        256
+      ],
+      "id": "1effeb96-1465-4d2f-ad9f-7472bfe6eac6",
+      "name": "Respond to Webhook"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "versionId": "243af951-56b9-49be-a3ae-c55b7dab8530",
+  "meta": {
+    "instanceId": "9b4e86e65702ea86db5e25f6bad2a22b9d5876b0e4b6d2dd064337ae1ce46fbb"
+  },
+  "nodeGroups": [],
+  "id": "SaaFiUHWpudC2Kdm",
+  "tags": []
+}
