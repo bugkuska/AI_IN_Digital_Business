@@ -1,0 +1,114 @@
+{
+  "name": "Lab02.4 - AQI Dataset Preparation",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "f0c0b687-153a-41bb-a8cc-68c27e92b4da",
+      "name": "Manual Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "https://raw.githubusercontent.com/bugkuska/AI_IN_Digital_Business/main/LAB02/Lab02_AQI_Sample_Dataset.csv",
+        "authentication": "none",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "file",
+              "outputPropertyName": "data"
+            }
+          },
+          "timeout": 30000
+        }
+      },
+      "id": "ce021f05-575a-44cd-b6e0-6b12421babf1",
+      "name": "HTTP Request - Download CSV",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        260,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "csv",
+        "binaryPropertyName": "data",
+        "options": {
+          "headerRow": true
+        }
+      },
+      "id": "db5b6d1f-d617-4091-8843-e3938b7ec06b",
+      "name": "Extract From File",
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1,
+      "position": [
+        520,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const rows = $input.all().map(item => item.json);\n\n// Sort records by observation time (UTC).\nrows.sort((a, b) =>\n  Date.parse(a.observation_time_utc) -\n  Date.parse(b.observation_time_utc)\n);\n\nlet matched = 0;\nlet missing = 0;\nlet mismatched = 0;\nconst hasValue = v => v != null && String(v).trim() !== '';\n\n// Compare each target with the AQI recorded one hour later.\nfor (let i = 0; i < rows.length; i++) {\n  const target = rows[i].target_aqius_next_hour;\n  const next = rows[i + 1];\n\n  if (!hasValue(target)) {\n    missing++;\n  } else if (\n    next && hasValue(next.aqius) &&\n    Number.isFinite(Number(target)) &&\n    Date.parse(next.observation_time_utc) -\n      Date.parse(rows[i].observation_time_utc) === 3600000 &&\n    Number(target) === Number(next.aqius)\n  ) {\n    matched++;\n  } else {\n    mismatched++;\n  }\n}\n\nreturn [{\n  json: {\n    total_records: rows.length,\n    matched_targets: matched,\n    missing_targets: missing,\n    mismatched_targets: mismatched\n  }\n}];"
+      },
+      "id": "6e91b9ee-2f00-401d-a576-30edd18f0cc5",
+      "name": "Check Dataset",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        780,
+        0
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Manual Trigger": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request - Download CSV",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request - Download CSV": {
+      "main": [
+        [
+          {
+            "node": "Extract From File",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract From File": {
+      "main": [
+        [
+          {
+            "node": "Check Dataset",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Bangkok"
+  },
+  "tags": []
+}
